@@ -6,7 +6,7 @@ import { TABLES, ZONES } from "@/lib/venue";
 import { FloorMap } from "./floor-map";
 import { RooftopScene } from "./scene/rooftop-scene";
 
-const MAX_PARTY = 8;
+const MAX_PARTY = Math.max(...TABLES.map((t) => t.capacity));
 
 function isoDate(daysAhead: number) {
   const d = new Date();
@@ -91,7 +91,7 @@ export default function BookingApp() {
             </button>
             <div className="seats" role="group" aria-label={`Seats at table ${table.id}`}>
               <span>Seat</span>
-              {table.seats.map((_, i) => (
+              {table.looks.map((_, i) => (
                 <button key={i} type="button" aria-label={`View from seat ${i + 1}`} aria-pressed={i === seatIndex} onClick={() => setSeatIndex(i)}>
                   {i + 1}
                 </button>
@@ -162,13 +162,13 @@ export default function BookingApp() {
         {step === "done" && table && (
           <div className="details" role="status">
             <h2>Table {table.id} is yours, {guestName}</h2>
-            <p>{formatDate(date)}<br />{slot.label}, {slot.hours}<br />{party} {party === 1 ? "guest" : "guests"}, {ZONES[table.zone].toLowerCase()}</p>
+            <p>{formatDate(date)}<br />{slot.label}, {slot.hours}<br />{party} {party === 1 ? "guest" : "guests"}, {ZONES[table.zone]}</p>
             <p>This is a demo, so no real table was booked and your details were not sent or saved.</p>
             <button type="button" className="primary" onClick={() => selectTable(null)}>Book another table</button>
           </div>
         )}
 
-        <footer>Unofficial concept demo. Not affiliated with the restaurant. The layout is approximate, and no real bookings are made.</footer>
+        <footer>Unofficial concept demo. Not affiliated with the restaurant. The layout is approximate, and no real bookings are made. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</footer>
       </aside>
     </main>
   );

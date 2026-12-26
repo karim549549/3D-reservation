@@ -1,12 +1,12 @@
 import type { Table } from "./venue";
 
-export type Mood = "morning" | "day" | "sunset" | "night";
+export type Mood = "morning" | "day" | "dusk" | "night";
 
 export const SLOTS = [
   { id: "breakfast", label: "Breakfast", hours: "8 AM – 1 PM", mood: "morning" },
   { id: "brunch", label: "Brunch", hours: "1 – 4 PM", mood: "day" },
   { id: "lunch", label: "Lunch", hours: "4 – 7 PM", mood: "day" },
-  { id: "early-dinner", label: "Early dinner", hours: "7 – 10 PM", mood: "sunset" },
+  { id: "early-dinner", label: "Early dinner", hours: "7 – 10 PM", mood: "dusk" },
   { id: "dinner", label: "Dinner", hours: "10 PM – 1 AM", mood: "night" },
 ] as const satisfies readonly { id: string; label: string; hours: string; mood: Mood }[];
 
@@ -14,7 +14,7 @@ export type SlotId = (typeof SLOTS)[number]["id"];
 export type TableStatus = "free" | "taken" | "small";
 export type DemoBooking = { tableId: string; date: string; slot: SlotId };
 
-const STORAGE_KEY = "rooftop-demo-bookings";
+const STORAGE_KEY = "rooftop-demo-bookings-v2";
 
 function hash(text: string): number {
   let h = 2166136261;

@@ -1,0 +1,24 @@
+{
+  "note": "Metres. x points east to the river (0 = railing), y points north, z up from the terrace floor.",
+  "venue": { "south": -8, "north": 8, "glass": -3.3, "back": -10.5, "ceiling": 3.0 },
+  "bar": { "x": -6.9, "y": 0.6, "sizeX": 2.4, "sizeY": 4.6, "height": 1.1 },
+  "tables": [
+    { "id": "T1", "zone": "terrace", "x": -1.1, "y": 5.7 },
+    { "id": "T2", "zone": "terrace", "x": -1.1, "y": 1.9 },
+    { "id": "T3", "zone": "terrace", "x": -1.1, "y": -1.9 },
+    { "id": "T4", "zone": "terrace", "x": -1.1, "y": -5.7 },
+    { "id": "G1", "zone": "garden", "x": -4.9, "y": 5.9 },
+    { "id": "G2", "zone": "garden", "x": -8.4, "y": 5.9 },
+    { "id": "B1", "zone": "bar", "x": -8.5, "y": 1.7 },
+    { "id": "B2", "zone": "bar", "x": -8.5, "y": -0.5 },
+    { "id": "L1", "zone": "lounge", "x": -5.0, "y": -5.6 },
+    { "id": "L2", "zone": "lounge", "x": -8.5, "y": -5.6 }
+  ],
+  "seats": {
+    "terrace": [[-0.34, 0.80], [0.34, 0.80], [-0.34, -0.80], [0.34, -0.80]],
+    "garden": [[-0.34, 0.80], [0.34, 0.80], [-0.34, -0.80], [0.34, -0.80]],
+    "bar": [[0, 0.36], [0, -0.36]],
+    "lounge": [[-0.40, 0.98], [0.40, 0.98], [-0.40, -0.98], [0.40, -0.98]]
+  },
+  "eye": { "terrace": 1.22, "garden": 1.22, "lounge": 1.20, "bar": 1.5 }
+}

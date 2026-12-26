@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Renders everything the site needs into public/venue. About an hour on a laptop RTX 5050.
+set -u
+here="$(cd "$(dirname "$0")" && { pwd -W 2>/dev/null || pwd; })"
+blender="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}"
+out="$here/../public/venue"
+run() { "$blender" -b --factory-startup -P "$here/build.py" -- "$@" 2>&1 | grep -E "SHOT|BAKE|LAYOUT|Error" | grep -v HIP; }
+seats() { run seats --mood "$1" --size 3840x1738 --samples 48 --out "$out"; }
+
+overview() {
+  run bake --mood dusk --samples 128 --atlas 4096 --out "$here/out"
+  mkdir -p "$out" && cp "$here"/out/atlas-*.webp "$out/"
+  npx --yes @gltf-transform/cli meshopt "$here/out/rooftop.glb" "$out/rooftop.glb" | tail -1
+  for mood in dusk night day morning; do run backdrop --mood $mood --size 6144x3072 --samples 48 --out "$out"; done
+}
+
+# "render-all.sh seats" only fills in missing chair views.
+([ "${1:-}" = seats ] || overview; seats day; seats morning) &
+(seats dusk; seats night) &
+wait
+echo "ALL DONE"

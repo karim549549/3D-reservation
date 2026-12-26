@@ -16,7 +16,7 @@ export function PinTracker({ container }: { container: RefObject<HTMLDivElement 
     TABLES.forEach((table, i) => {
       const pin = pins[i];
       if (!(pin instanceof HTMLElement)) return;
-      point.set(table.x, 1.35, table.z).project(camera);
+      point.set(table.x, 1.45, -table.y).project(camera);
       const x = (point.x * 0.5 + 0.5) * size.width;
       const y = (-point.y * 0.5 + 0.5) * size.height;
       pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;

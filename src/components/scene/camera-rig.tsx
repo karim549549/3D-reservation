@@ -4,12 +4,13 @@ import { OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type ComponentRef } from "react";
 import * as THREE from "three";
-import type { Look } from "@/lib/venue";
+import { OVERVIEW_EYE, PANORAMA, type Look } from "@/lib/venue";
 
-const OVERVIEW_POSITION = new THREE.Vector3(-5, 9, 19);
-const OVERVIEW_TARGET = new THREE.Vector3(0, 0.6, -1.5);
+const OVERVIEW_POSITION = new THREE.Vector3(...OVERVIEW_EYE);
+const OVERVIEW_TARGET = new THREE.Vector3(-4, 3.2, 0.4);
 const FLIGHT_SECONDS = 2.2;
-const MAX_TURN = 1.9;
+export const SEAT_FOV = 52;
+const EAST = -Math.PI / 2;
 
 type Flight = {
   progress: number;
@@ -20,11 +21,25 @@ type Flight = {
   toRotation: THREE.Quaternion;
 };
 
+const rad = THREE.MathUtils.degToRad;
+
+/** Angles in radians. Yaw 0 faces the river. */
 const lookRotation = (yaw: number, pitch: number) =>
-  new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
+  new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, EAST + yaw, 0, "YXZ"));
+
+/** Keeps the whole frame inside the part of the view that was rendered. */
+function clampHead(yaw: number, pitch: number, aspect: number) {
+  const halfHeight = rad(SEAT_FOV / 2);
+  const halfWidth = Math.atan(Math.tan(halfHeight) * aspect);
+  const side = Math.max(0, rad(PANORAMA.yaw) - halfWidth - 0.12);
+  return {
+    yaw: THREE.MathUtils.clamp(yaw, -side, side),
+    pitch: THREE.MathUtils.clamp(pitch, -rad(PANORAMA.down) + halfHeight + 0.09, rad(PANORAMA.up) - halfHeight - 0.09),
+  };
+}
 
 /** Orbits the room in the overview; from a seat, dragging turns the guest's head. */
-export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (seated: boolean) => void }) {
+export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (lookKey: string | null) => void }) {
   const camera = useThree((state) => state.camera);
   const canvas = useThree((state) => state.gl.domElement);
   const aspect = useThree((state) => state.size.width / state.size.height);
@@ -36,19 +51,19 @@ export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (se
   useEffect(() => {
     const to = look
       ? new THREE.Vector3(...look.position)
-      : OVERVIEW_POSITION.clone().sub(OVERVIEW_TARGET).multiplyScalar(Math.max(1, 1.45 / aspect)).add(OVERVIEW_TARGET);
+      : OVERVIEW_POSITION.clone().sub(OVERVIEW_TARGET).multiplyScalar(Math.min(1.5, Math.max(0.86, 1.1 / aspect))).add(OVERVIEW_TARGET);
     const toRotation = look
-      ? lookRotation(look.yaw, look.pitch)
+      ? lookRotation(rad(look.yaw), rad(look.pitch))
       : new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(to, OVERVIEW_TARGET, camera.up));
 
     const from = camera.position.clone();
     const via = from.clone().lerp(to, 0.5);
-    if (look && from.distanceTo(to) > 6) via.set(to.x, 4.5, to.z + 5);
+    if (look && from.distanceTo(to) > 6) via.set(to.x - 5, 4.2, to.z);
     else via.y += 0.4;
 
     const skip = !started.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     started.current = true;
-    if (look) head.current = { yaw: look.yaw, pitch: look.pitch };
+    if (look) head.current = { yaw: rad(look.yaw), pitch: rad(look.pitch) };
     flight.current = { progress: skip ? 1 : 0, from, via, to, fromRotation: camera.quaternion.clone(), toRotation };
   }, [look, camera, aspect]);
 
@@ -61,10 +76,8 @@ export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (se
     const move = (e: PointerEvent) => {
       if (!last || flight.current) return;
       const { yaw, pitch } = head.current;
-      head.current = {
-        yaw: THREE.MathUtils.clamp(yaw + (e.clientX - last.x) * 0.004, look.yaw - MAX_TURN, look.yaw + MAX_TURN),
-        pitch: THREE.MathUtils.clamp(pitch + (e.clientY - last.y) * 0.003, -0.7, 0.55),
-      };
+      const perPixel = rad(SEAT_FOV) / canvas.clientHeight;
+      head.current = clampHead(yaw + (e.clientX - last.x) * perPixel, pitch + (e.clientY - last.y) * perPixel, aspect);
       last = { x: e.clientX, y: e.clientY };
     };
     const up = () => {
@@ -80,7 +93,7 @@ export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (se
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [look, canvas]);
+  }, [look, canvas, aspect]);
 
   useFrame((state, delta) => {
     const f = flight.current;
@@ -100,7 +113,7 @@ export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (se
           orbit.target.copy(OVERVIEW_TARGET);
           orbit.update();
         }
-        onArrive(look !== null);
+        onArrive(look?.key ?? null);
       }
     } else if (look) {
       const target = lookRotation(head.current.yaw, head.current.pitch);
@@ -110,8 +123,8 @@ export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (se
 
   return (
     <OrbitControls
-      ref={controls} enablePan={false} minDistance={9} maxDistance={48}
-      minPolarAngle={0.25} maxPolarAngle={1.3} minAzimuthAngle={-1.1} maxAzimuthAngle={1.1}
+      ref={controls} enablePan={false} minDistance={9} maxDistance={30}
+      minPolarAngle={0.5} maxPolarAngle={1.25} minAzimuthAngle={-2.1} maxAzimuthAngle={-0.75}
     />
   );
 }

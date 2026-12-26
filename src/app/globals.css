@@ -30,6 +30,7 @@
   .panel { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 1.1rem; padding: 1.5rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .panel h1 { font-size: 1.7rem; font-weight: 700; font-stretch: 125%; line-height: 1.1; }
   .panel header p, .panel footer, .legend, .count { color: var(--muted); font-size: .875rem; }
+  .panel footer a { text-decoration: underline; }
   .panel h2 { font-size: 1.3rem; font-weight: 650; line-height: 1.2; }
   .panel footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .8rem; }
   .panel label { display: grid; gap: .3rem; font-size: .875rem; color: var(--muted); }
@@ -70,10 +71,10 @@
   .map-floor { fill: #2c141a; }
   .map-glass { stroke: var(--muted); stroke-width: .06; stroke-dasharray: .4 .25; }
   .map-bar { fill: #3f2229; }
-  .map-label, .map-river { fill: var(--muted); font-size: .75px; }
+  .map-label, .map-river { fill: var(--muted); font-size: .55px; }
   .map-table { cursor: pointer; outline: none; }
   .map-table rect { fill: var(--lamp); }
-  .map-table text { fill: #2a1408; font-size: .72px; font-weight: 650; }
+  .map-table text { fill: #2a1408; font-size: .62px; font-weight: 650; }
   .map-table:hover rect { fill: #fff; }
   .map-table[aria-disabled="true"] { cursor: not-allowed; }
   .map-table[aria-disabled="true"] rect { fill: transparent; stroke: #8a6a6a; stroke-width: .06; }
