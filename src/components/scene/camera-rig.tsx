@@ -28,18 +28,18 @@ const lookRotation = (yaw: number, pitch: number) =>
   new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, EAST + yaw, 0, "YXZ"));
 
 /** Keeps the whole frame inside the part of the view that was rendered. */
-function clampHead(yaw: number, pitch: number, aspect: number) {
+function clampHead(yaw: number, pitch: number, aspect: number, turn: boolean) {
   const halfHeight = rad(SEAT_FOV / 2);
   const halfWidth = Math.atan(Math.tan(halfHeight) * aspect);
   const side = Math.max(0, rad(PANORAMA.yaw) - halfWidth - 0.12);
   return {
-    yaw: THREE.MathUtils.clamp(yaw, -side, side),
+    yaw: turn ? yaw : THREE.MathUtils.clamp(yaw, -side, side),
     pitch: THREE.MathUtils.clamp(pitch, -rad(PANORAMA.down) + halfHeight + 0.09, rad(PANORAMA.up) - halfHeight - 0.09),
   };
 }
 
 /** Orbits the room in the overview; from a seat, dragging turns the guest's head. */
-export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (lookKey: string | null) => void }) {
+export function CameraRig({ look, turn, onArrive }: { look: Look | null; turn: boolean; onArrive: (lookKey: string | null) => void }) {
   const camera = useThree((state) => state.camera);
   const canvas = useThree((state) => state.gl.domElement);
   const aspect = useThree((state) => state.size.width / state.size.height);
@@ -77,7 +77,7 @@ export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (lo
       if (!last || flight.current) return;
       const { yaw, pitch } = head.current;
       const perPixel = rad(SEAT_FOV) / canvas.clientHeight;
-      head.current = clampHead(yaw + (e.clientX - last.x) * perPixel, pitch + (e.clientY - last.y) * perPixel, aspect);
+      head.current = clampHead(yaw + (e.clientX - last.x) * perPixel, pitch + (e.clientY - last.y) * perPixel, aspect, turn);
       last = { x: e.clientX, y: e.clientY };
     };
     const up = () => {
@@ -93,7 +93,7 @@ export function CameraRig({ look, onArrive }: { look: Look | null; onArrive: (lo
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [look, canvas, aspect]);
+  }, [look, canvas, aspect, turn]);
 
   useFrame((state, delta) => {
     const f = flight.current;

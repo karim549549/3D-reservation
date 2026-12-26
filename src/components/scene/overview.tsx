@@ -11,11 +11,31 @@ const MODEL = venueFile("rooftop.glb");
 const DRACO = "/draco/";
 /** Phones get textures at half size, which need a quarter of the graphics memory. */
 const SIZE = window.matchMedia("(max-width: 860px)").matches ? "-small" : "";
+const MOODS: Mood[] = ["morning", "day", "dusk", "night"];
+
+const atlasFile = (mood: Mood) => venueFile(`atlas-${mood}${SIZE}.webp`);
+const backdropFile = (mood: Mood) => venueFile(`backdrop-${mood}${SIZE}.webp`);
+
+/**
+ * Downloads every time of day's textures, the one on screen first, so switching never waits.
+ * Only the downloads are queued here; each image goes to the graphics card the first time it is shown.
+ */
+export function preloadMoods(first: Mood) {
+  const order = [first, ...MOODS.filter((m) => m !== first)];
+  order.forEach((mood, i) => {
+    const start = () => {
+      useTexture.preload(atlasFile(mood));
+      useTexture.preload(backdropFile(mood));
+    };
+    if (i === 0) start();
+    else setTimeout(start, i * 600);
+  });
+}
 
 /** The modelled rooftop. Its lighting was path-traced in Blender, so no lights are needed here. */
 export function Overview({ mood }: { mood: Mood }) {
   const { nodes } = useGLTF(MODEL, DRACO);
-  const atlas = useTexture(venueFile(`atlas-${mood}${SIZE}.webp`), (t) => {
+  const atlas = useTexture(atlasFile(mood), (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.flipY = false;
     t.anisotropy = 8;
@@ -32,7 +52,7 @@ export function Overview({ mood }: { mood: Mood }) {
 
   return (
     <>
-      <PanoramaPatch src={venueFile(`backdrop-${mood}${SIZE}.webp`)} center={OVERVIEW_EYE} radius={900} yaw={115} down={75} up={40} />
+      <PanoramaPatch src={backdropFile(mood)} center={OVERVIEW_EYE} radius={900} yaw={115} down={75} up={40} />
       <mesh geometry={solid.geometry} position={solid.position} quaternion={solid.quaternion} scale={solid.scale}>
         <meshBasicMaterial map={atlas} toneMapped={false} />
       </mesh>

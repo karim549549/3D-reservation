@@ -2,10 +2,10 @@
 
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Mood } from "@/lib/availability";
-import { PANORAMA, venueFile, type Look } from "@/lib/venue";
+import { PANORAMA, PANORAMA_TURN, venueFile, type Look } from "@/lib/venue";
 
 /** Part of a sphere around the viewer, textured with a Blender panorama facing the river (+x). */
 export function PanoramaPatch({ src, center, radius, yaw, down, up, gain = 1 }: {
@@ -38,11 +38,20 @@ export function PanoramaPatch({ src, center, radius, yaw, down, up, gain = 1 }: 
   );
 }
 
-/** The path-traced view from one chair. Fades in once its image has loaded. */
-export function SeatView({ look, mood }: { look: Look; mood: Mood }) {
+/** Phones get the half-size 360 images; each one is 7680 pixels wide otherwise. */
+const phone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches;
+
+/**
+ * The path-traced view from one chair. Fades in once its image has loaded.
+ * `turn` views go all the way around; the older ones only cover the river side.
+ */
+export function SeatView({ look, mood, turn, onShown }: { look: Look; mood: Mood; turn: boolean; onShown?: (turn: boolean) => void }) {
   // Eyes adapt to the shade: covered seats are brightened while the sun is up.
   const shaded = !look.key.startsWith("T") && (mood === "morning" || mood === "day");
   const group = useRef<THREE.Group>(null);
+  useEffect(() => {
+    onShown?.(turn);
+  }, [turn, onShown]);
   useFrame((_, delta) => {
     const mesh = group.current?.children[0];
     if (!(mesh instanceof THREE.Mesh)) return;
@@ -54,9 +63,21 @@ export function SeatView({ look, mood }: { look: Look; mood: Mood }) {
   });
   return (
     <group ref={group}>
-      <PanoramaPatch src={seatImage(look.key, mood)} center={look.position} radius={20} gain={shaded ? 1.6 : 1} {...PANORAMA} />
+      <PanoramaPatch
+        src={turn ? seatTurnImage(look.key, mood) : seatImage(look.key, mood)}
+        center={look.position} radius={20} gain={shaded ? 1.6 : 1} {...(turn ? PANORAMA_TURN : PANORAMA)}
+      />
     </group>
   );
 }
 
 export const seatImage = (key: string, mood: Mood) => venueFile(`${key}-${mood}.webp`);
+export const seatTurnImage = (key: string, mood: Mood) => venueFile(`${key}-${mood}-360${phone() ? "-small" : ""}.webp`);
+
+/** Warms the browser cache (files are immutable) without touching the graphics card. Safe if the file is missing. */
+export function prefetchImage(src: string) {
+  const image = new Image();
+  image.decoding = "async";
+  image.src = src;
+  image.decode().catch(() => {});
+}
