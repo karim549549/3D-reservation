@@ -200,14 +200,14 @@ def render_seats(a, mood):
     for key, eye in seats():
         if a.only and key not in a.only.split(","):
             continue
-        path = os.path.join(a.out, f"{key}-{mood}.webp")
+        path = os.path.join(a.out, f"{key}-{mood}{'-360' if a.full_turn else ''}.webp")
         if os.path.exists(path) and not a.only:
             continue  # lets an interrupted run carry on; delete the image to render it again
         cam = camera(eye)
         # Eyes adapt: seats under the roof are exposed for the shade, not for the open sky.
         shaded = mood in ("morning", "day") and not key.startswith("T")
         bpy.context.scene.view_settings.exposure = MOODS[mood]["exposure"] + (0.55 if shaded else 0.0)
-        panorama(cam, PANO["yaw"], PANO["down"], PANO["up"])
+        panorama(cam, 180 if a.full_turn else PANO["yaw"], PANO["down"], PANO["up"])
         shoot(path)
 
 
@@ -348,6 +348,7 @@ def main():
     ap.add_argument("--only", default="", help="comma separated seat keys, e.g. T1-1,L2-3")
     ap.add_argument("--mood-list", default="morning,day,dusk,night")
     ap.add_argument("--atlas", type=int, default=4096)
+    ap.add_argument("--full-turn", action="store_true", help="seats: render the whole 360 degrees around (use --size 7680x1738)")
     a = ap.parse_args(argv)
 
     problems = venue.check_layout()
