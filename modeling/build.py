@@ -130,13 +130,19 @@ def setup_cycles(samples, width, height):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "OPTIX"
-    prefs.get_devices()
+    # GitHub's machines have no graphics card, so fall back to the processor: same image, much slower.
+    try:
+        prefs.compute_device_type = "OPTIX"
+        prefs.get_devices()
+    except TypeError:
+        pass
+    gpu = [d for d in prefs.devices if d.type == "OPTIX"]
     for d in prefs.devices:
-        d.use = d.type == "OPTIX"
+        d.use = d in gpu
     c = scene.cycles
-    c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "GPU", samples, True, 0.03
-    c.use_denoising, c.denoiser = True, "OPTIX"
+    c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "GPU" if gpu else "CPU", samples, True, 0.03
+    c.use_denoising, c.denoiser = True, "OPTIX" if gpu else "OPENIMAGEDENOISE"
+    print("BUILT for", c.device, flush=True)
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 18, 4, 5, 18, 24
     c.caustics_reflective = c.caustics_refractive = False
     c.sample_clamp_indirect = 2.5
