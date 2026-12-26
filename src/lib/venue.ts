@@ -29,6 +29,10 @@ export const ZONES: Record<ZoneId, string> = {
   lounge: "Lounge",
 };
 
+
+/** Files are cached for a year, so raise the version whenever the model is rendered again. */
+export const venueFile = (name: string) => `/venue/${name}?v=1`;
+
 export const VENUE = layout.venue;
 export const BAR = layout.bar;
 
@@ -57,6 +61,13 @@ const VIEWS: Record<string, string> = {
   L2: "Sofas at the back of the lounge, with the river in the distance",
 };
 
+export const AREAS: Record<ZoneId, string> = {
+  terrace: "Four tables along the railing, with nothing between you and the river.",
+  garden: "Two tables under the pergola, beside a wall of ivy.",
+  bar: "Stools at the counter, facing the river across the bar.",
+  lounge: "Low sofas and wide tables for a longer evening.",
+};
+
 export const TABLES: Table[] = layout.tables.map((t) => {
   const zone = t.zone as ZoneId;
   const seats = layout.seats[zone];
@@ -77,3 +88,5 @@ export const TABLES: Table[] = layout.tables.map((t) => {
     })),
   };
 });
+
+export const MAX_PARTY = Math.max(...TABLES.map((t) => t.capacity));

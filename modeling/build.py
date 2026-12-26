@@ -1,7 +1,7 @@
 """Builds the rooftop in Blender and renders it.
 
 blender -b --factory-startup -P build.py -- <job> [--mood dusk] [--out DIR] ...
-Jobs: test (one camera), seats (view from every chair), backdrop, bake (overview model).
+Jobs: test (one camera), stills (front page photos), seats (view from every chair), backdrop, bake (overview model).
 """
 import argparse
 import math
@@ -177,6 +177,15 @@ PANO = dict(yaw=95, down=52, up=34)
 OVERVIEW_EYE = (-24.0, -6.5, 10.5)
 # The overview is seen from outside with the roof off, so lamp-lit moods need more exposure there.
 BAKE_BOOST = {"morning": 0.0, "day": 0.0, "dusk": 1.3, "night": 1.5}
+
+
+STILLS = {
+    "hero": (-3.0, -7.4, 1.75, 58, -4, 72),
+    "terrace": (-2.9, 7.0, 1.7, -50, -8, 70),
+    "garden": (-9.6, 3.6, 1.6, 30, -6, 70),
+    "bar": (-9.9, -0.4, 1.7, 8, -5, 66),
+    "lounge": (-9.9, -3.2, 1.6, -28, -7, 72),
+}
 
 
 def seats():
@@ -367,6 +376,16 @@ def main():
             x, y, z, yaw, pitch, fov = map(float, spec.split(","))
             camera((x, y, z), yaw, pitch, fov)
             shoot(os.path.join(a.out, f"test-{a.mood}-{i}.jpg"))
+    elif a.job == "stills":
+        # Photos for the front page; the hero is taken at every time of day.
+        scene = bpy.context.scene
+        scene.render.image_settings.file_format = "JPEG"
+        scene.render.image_settings.quality = 90
+        for name, (x, y, z, yaw, pitch, fov) in STILLS.items():
+            if name != "hero" and a.mood != "dusk":
+                continue
+            camera((x, y, z), yaw, pitch, fov)
+            shoot(os.path.join(a.out, f"{name}-{a.mood}.jpg" if name == "hero" else f"{name}.jpg"))
     elif a.job == "seats":
         render_seats(a, a.mood)
     elif a.job == "backdrop":

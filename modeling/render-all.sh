@@ -9,9 +9,9 @@ seats() { run seats --mood "$1" --size 3840x1738 --samples 48 --out "$out"; }
 
 overview() {
   run bake --mood dusk --samples 128 --atlas 4096 --out "$here/out"
-  mkdir -p "$out" && cp "$here"/out/atlas-*.webp "$out/"
-  npx --yes @gltf-transform/cli meshopt "$here/out/rooftop.glb" "$out/rooftop.glb" | tail -1
+  for mood in dusk night day morning; do run stills --mood $mood --size 2400x1350 --samples 64 --out "$here/../src/stills"; done
   for mood in dusk night day morning; do run backdrop --mood $mood --size 6144x3072 --samples 48 --out "$out"; done
+  node "$here/optimize.mjs"
 }
 
 # "render-all.sh seats" only fills in missing chair views.

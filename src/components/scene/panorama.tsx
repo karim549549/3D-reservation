@@ -5,16 +5,18 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Mood } from "@/lib/availability";
-import { PANORAMA, type Look } from "@/lib/venue";
+import { PANORAMA, venueFile, type Look } from "@/lib/venue";
 
 /** Part of a sphere around the viewer, textured with a Blender panorama facing the river (+x). */
-export function PanoramaPatch({ src, center, radius, yaw, down, up }: {
+export function PanoramaPatch({ src, center, radius, yaw, down, up, gain = 1 }: {
   src: string;
   center: [number, number, number];
   radius: number;
   yaw: number;
   down: number;
   up: number;
+  /** Brightness multiplier. */
+  gain?: number;
 }) {
   const texture = useTexture(src, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
@@ -31,13 +33,15 @@ export function PanoramaPatch({ src, center, radius, yaw, down, up }: {
 
   return (
     <mesh geometry={geometry} position={center} renderOrder={-1} frustumCulled={false}>
-      <meshBasicMaterial map={texture} side={THREE.BackSide} toneMapped={false} depthWrite={false} />
+      <meshBasicMaterial map={texture} color={[gain, gain, gain]} side={THREE.BackSide} toneMapped={false} depthWrite={false} />
     </mesh>
   );
 }
 
 /** The path-traced view from one chair. Fades in once its image has loaded. */
 export function SeatView({ look, mood }: { look: Look; mood: Mood }) {
+  // Eyes adapt to the shade: covered seats are brightened while the sun is up.
+  const shaded = !look.key.startsWith("T") && (mood === "morning" || mood === "day");
   const group = useRef<THREE.Group>(null);
   useFrame((_, delta) => {
     const mesh = group.current?.children[0];
@@ -50,9 +54,9 @@ export function SeatView({ look, mood }: { look: Look; mood: Mood }) {
   });
   return (
     <group ref={group}>
-      <PanoramaPatch src={seatImage(look.key, mood)} center={look.position} radius={20} {...PANORAMA} />
+      <PanoramaPatch src={seatImage(look.key, mood)} center={look.position} radius={20} gain={shaded ? 1.6 : 1} {...PANORAMA} />
     </group>
   );
 }
 
-export const seatImage = (key: string, mood: Mood) => `/venue/${key}-${mood}.webp`;
+export const seatImage = (key: string, mood: Mood) => venueFile(`${key}-${mood}.webp`);

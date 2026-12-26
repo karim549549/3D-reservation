@@ -1,40 +1,48 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { SLOTS, loadBookings, saveBookings, tableStatus, type DemoBooking, type SlotId } from "@/lib/availability";
-import { TABLES, ZONES } from "@/lib/venue";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  SLOTS, arrivalTimes, formatTime, loadBookings, newReference, saveBookings, slotById, tableStatus, type DemoBooking, type SlotId,
+} from "@/lib/availability";
+import { downloadCalendarFile } from "@/lib/calendar";
+import { firstDate, formatDate, lastDate, parseSearch } from "@/lib/search";
+import { MAX_PARTY, TABLES, ZONES } from "@/lib/venue";
 import { FloorMap } from "./floor-map";
 import { RooftopScene } from "./scene/rooftop-scene";
-
-const MAX_PARTY = Math.max(...TABLES.map((t) => t.capacity));
-
-function isoDate(daysAhead: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + daysAhead);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function formatDate(iso: string) {
-  return new Date(`${iso}T12:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-}
 
 function supportsWebGL() {
   return document.createElement("canvas").getContext("webgl2") !== null;
 }
 
+const OCCASIONS = ["Birthday", "Anniversary", "Date night", "Business", "Other"];
+
 export default function BookingApp() {
-  const [date, setDate] = useState(() => isoDate(1));
-  const [slotId, setSlotId] = useState<SlotId>("early-dinner");
-  const [party, setParty] = useState(2);
-  const [tableId, setTableId] = useState<string | null>(null);
+  const params = useSearchParams();
+  const [initial] = useState(() => parseSearch(params));
+  const [bookings, setBookings] = useState<DemoBooking[]>(loadBookings);
+  const [date, setDate] = useState(initial.date);
+  const [slotId, setSlotId] = useState<SlotId>(initial.slot);
+  const [party, setParty] = useState(initial.party);
+  // A link from one of the areas opens on its first free table.
+  const [tableId, setTableId] = useState<string | null>(() => TABLES.find(
+    (t) => t.zone === params.get("area") && tableStatus(t, initial.date, initial.slot, initial.party, bookings) === "free",
+  )?.id ?? null);
   const [seatIndex, setSeatIndex] = useState(0);
   const [step, setStep] = useState<"choose" | "details" | "done">("choose");
   const [notice, setNotice] = useState("");
-  const [guestName, setGuestName] = useState("");
-  const [bookings, setBookings] = useState<DemoBooking[]>(loadBookings);
+  const [confirmed, setConfirmed] = useState<{ booking: DemoBooking; name: string } | null>(null);
   const [webgl] = useState(supportsWebGL);
 
-  const slot = SLOTS.find((s) => s.id === slotId)!;
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Each step starts at its heading: phones scroll the page, wider screens scroll the panel.
+    panel.current?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }, [step]);
+
+  const slot = slotById(slotId);
   const table = TABLES.find((t) => t.id === tableId) ?? null;
   const statuses = useMemo(
     () => Object.fromEntries(TABLES.map((t) => [t.id, tableStatus(t, date, slotId, party, bookings)])),
@@ -68,8 +76,10 @@ export default function BookingApp() {
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!table) return;
-    setGuestName(String(new FormData(event.currentTarget).get("name")).trim());
-    const next = [...bookings, { tableId: table.id, date, slot: slotId }];
+    const form = new FormData(event.currentTarget);
+    const booking = { ref: newReference(), tableId: table.id, date, slot: slotId, time: String(form.get("time")), party };
+    const next = [...loadBookings(), booking];
+    setConfirmed({ booking, name: String(form.get("name")).trim() });
     setBookings(next);
     saveBookings(next);
     setStep("done");
@@ -87,7 +97,7 @@ export default function BookingApp() {
         {webgl && table && (
           <div className="seat-bar">
             <button type="button" className="ghost" onClick={() => selectTable(null)}>
-              {step === "done" ? "Back to rooftop" : "All tables"}
+              All tables
             </button>
             <div className="seats" role="group" aria-label={`Seats at table ${table.id}`}>
               <span>Seat</span>
@@ -101,18 +111,24 @@ export default function BookingApp() {
         )}
       </section>
 
-      <aside className="panel">
+      <aside className="panel" ref={panel}>
         <header>
-          <h1>Crimson</h1>
-          <p>Zamalek rooftop</p>
+          <Link href="/" className="wordmark">Crimson</Link>
+          <Link href="/reservations">Your reservations</Link>
         </header>
+        <ol className="steps" aria-label="Progress">
+          {(["choose", "details", "done"] as const).map((s, i) => (
+            <li key={s} aria-current={s === step ? "step" : undefined}>{["Table", "Details", "Confirmed"][i]}</li>
+          ))}
+        </ol>
 
         {step === "choose" && (
           <>
+            <h1>Choose your table</h1>
             <div className="field-row">
               <label>
                 Date
-                <input type="date" value={date} min={isoDate(1)} max={isoDate(90)} onChange={(e) => e.target.value && changeSearch({ date: e.target.value })} />
+                <input type="date" value={date} min={firstDate()} max={lastDate()} onChange={(e) => e.target.value && changeSearch({ date: e.target.value })} />
               </label>
               <label>
                 Guests
@@ -149,26 +165,49 @@ export default function BookingApp() {
 
         {step === "details" && table && (
           <form onSubmit={confirm} className="details">
-            <h2>Table {table.id}</h2>
-            <p>{formatDate(date)}<br />{slot.label}, {slot.hours}<br />{party} {party === 1 ? "guest" : "guests"}</p>
+            <h1>Table {table.id}, {ZONES[table.zone]}</h1>
+            <p>{formatDate(date)}, {slot.label.toLowerCase()}<br />{party} {party === 1 ? "guest" : "guests"}</p>
+            <label>
+              Arrival time
+              <select name="time">
+                {arrivalTimes(slotId).map((t) => <option key={t} value={t}>{formatTime(t)}</option>)}
+              </select>
+            </label>
             <label>Name<input name="name" required pattern=".*\S.*" autoComplete="name" /></label>
             <label>Phone<input name="phone" type="tel" required autoComplete="tel" /></label>
             <label>Email<input name="email" type="email" required autoComplete="email" /></label>
+            <label>
+              Occasion (optional)
+              <select name="occasion">
+                <option value="">None</option>
+                {OCCASIONS.map((o) => <option key={o}>{o}</option>)}
+              </select>
+            </label>
+            <label>Allergies or requests (optional)<textarea name="requests" rows={3} maxLength={400} /></label>
+            <p className="fine">Demo only: your details stay on this page and are not sent to anyone.</p>
             <button type="submit" className="primary">Confirm reservation</button>
             <button type="button" className="ghost" onClick={() => setStep("choose")}>Change table or time</button>
           </form>
         )}
 
-        {step === "done" && table && (
+        {step === "done" && table && confirmed && (
           <div className="details" role="status">
-            <h2>Table {table.id} is yours, {guestName}</h2>
-            <p>{formatDate(date)}<br />{slot.label}, {slot.hours}<br />{party} {party === 1 ? "guest" : "guests"}, {ZONES[table.zone]}</p>
-            <p>This is a demo, so no real table was booked and your details were not sent or saved.</p>
-            <button type="button" className="primary" onClick={() => selectTable(null)}>Book another table</button>
+            <h1>Table {table.id} is yours, {confirmed.name}</h1>
+            <dl className="ticket">
+              <div><dt>Date</dt><dd>{formatDate(confirmed.booking.date)}</dd></div>
+              <div><dt>Arrival</dt><dd>{formatTime(confirmed.booking.time)}</dd></div>
+              <div><dt>Guests</dt><dd>{confirmed.booking.party}</dd></div>
+              <div><dt>Where</dt><dd>{ZONES[table.zone]}</dd></div>
+              <div><dt>Reference</dt><dd>{confirmed.booking.ref}</dd></div>
+            </dl>
+            <p className="fine">This is a demo, so no real table was booked and your contact details were not sent or saved.</p>
+            <button type="button" className="primary" onClick={() => downloadCalendarFile(confirmed.booking)}>Add to calendar</button>
+            <Link href="/reservations" className="ghost">View or cancel</Link>
+            <button type="button" className="ghost" onClick={() => selectTable(null)}>Book another table</button>
           </div>
         )}
 
-        <footer>Unofficial concept demo. Not affiliated with the restaurant. The layout is approximate, and no real bookings are made. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</footer>
+        <footer>Unofficial concept demo. Not affiliated with the restaurant. Availability is simulated, the layout is approximate, and no real bookings are made. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</footer>
       </aside>
     </main>
   );

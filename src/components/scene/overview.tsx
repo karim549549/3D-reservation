@@ -4,15 +4,18 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
 import type { Mood } from "@/lib/availability";
-import { OVERVIEW_EYE } from "@/lib/venue";
+import { OVERVIEW_EYE, venueFile } from "@/lib/venue";
 import { PanoramaPatch } from "./panorama";
 
-const MODEL = "/venue/rooftop.glb";
+const MODEL = venueFile("rooftop.glb");
+const DRACO = "/draco/";
+/** Phones get textures at half size, which need a quarter of the graphics memory. */
+const SIZE = window.matchMedia("(max-width: 860px)").matches ? "-small" : "";
 
 /** The modelled rooftop. Its lighting was path-traced in Blender, so no lights are needed here. */
 export function Overview({ mood }: { mood: Mood }) {
-  const { nodes } = useGLTF(MODEL);
-  const atlas = useTexture(`/venue/atlas-${mood}.webp`, (t) => {
+  const { nodes } = useGLTF(MODEL, DRACO);
+  const atlas = useTexture(venueFile(`atlas-${mood}${SIZE}.webp`), (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.flipY = false;
     t.anisotropy = 8;
@@ -29,7 +32,7 @@ export function Overview({ mood }: { mood: Mood }) {
 
   return (
     <>
-      <PanoramaPatch src={`/venue/backdrop-${mood}.webp`} center={OVERVIEW_EYE} radius={900} yaw={115} down={75} up={40} />
+      <PanoramaPatch src={venueFile(`backdrop-${mood}${SIZE}.webp`)} center={OVERVIEW_EYE} radius={900} yaw={115} down={75} up={40} />
       <mesh geometry={solid.geometry} position={solid.position} quaternion={solid.quaternion} scale={solid.scale}>
         <meshBasicMaterial map={atlas} toneMapped={false} />
       </mesh>
@@ -43,4 +46,4 @@ export function Overview({ mood }: { mood: Mood }) {
   );
 }
 
-useGLTF.preload(MODEL);
+useGLTF.preload(MODEL, DRACO);
