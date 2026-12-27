@@ -8,15 +8,13 @@ import type { Mood } from "@/lib/availability";
 import { PANORAMA, PANORAMA_TURN, venueFile, type Look } from "@/lib/venue";
 
 /** Part of a sphere around the viewer, textured with a Blender panorama facing the river (+x). */
-export function PanoramaPatch({ src, center, radius, yaw, down, up, gain = 1 }: {
+export function PanoramaPatch({ src, center, radius, yaw, down, up }: {
   src: string;
   center: [number, number, number];
   radius: number;
   yaw: number;
   down: number;
   up: number;
-  /** Brightness multiplier. */
-  gain?: number;
 }) {
   const texture = useTexture(src, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
@@ -33,10 +31,14 @@ export function PanoramaPatch({ src, center, radius, yaw, down, up, gain = 1 }: 
 
   return (
     <mesh geometry={geometry} position={center} renderOrder={-1} frustumCulled={false}>
-      <meshBasicMaterial map={texture} color={[gain, gain, gain]} side={THREE.BackSide} toneMapped={false} depthWrite={false} />
+      <meshBasicMaterial map={texture} side={THREE.BackSide} toneMapped={false} depthWrite={false} />
     </mesh>
   );
 }
+
+const facing = new THREE.Vector3();
+/** Extra brightness when looking straight into the room; daylight needs the most. */
+const INWARD_GAIN: Record<Mood, number> = { morning: 2.4, day: 2.4, dusk: 1.1, night: 0.9 };
 
 /** Phones get the half-size 360 images; each one is 7680 pixels wide otherwise. */
 const phone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches;
@@ -52,7 +54,7 @@ export function SeatView({ look, mood, turn, onShown }: { look: Look; mood: Mood
   useEffect(() => {
     onShown?.(turn);
   }, [turn, onShown]);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const mesh = group.current?.children[0];
     if (!(mesh instanceof THREE.Mesh)) return;
     mesh.renderOrder = 10;
@@ -60,12 +62,15 @@ export function SeatView({ look, mood, turn, onShown }: { look: Look; mood: Mood
     mesh.material.transparent = true;
     mesh.material.opacity = Math.min(1, (group.current?.userData.shown ?? 0) + delta * 2.5);
     if (group.current) group.current.userData.shown = mesh.material.opacity;
+    // They adapt again when the guest turns from the bright river to the dim room behind.
+    const inward = THREE.MathUtils.smoothstep(-camera.getWorldDirection(facing).x, 0.1, 0.85);
+    mesh.material.color.setScalar((shaded ? 1.6 : 1) * (1 + INWARD_GAIN[mood] * inward));
   });
   return (
     <group ref={group}>
       <PanoramaPatch
         src={turn ? seatTurnImage(look.key, mood) : seatImage(look.key, mood)}
-        center={look.position} radius={20} gain={shaded ? 1.6 : 1} {...(turn ? PANORAMA_TURN : PANORAMA)}
+        center={look.position} radius={20} {...(turn ? PANORAMA_TURN : PANORAMA)}
       />
     </group>
   );
