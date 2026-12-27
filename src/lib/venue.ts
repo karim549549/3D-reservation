@@ -31,7 +31,7 @@ export const ZONES: Record<ZoneId, string> = {
 
 
 /** Files are cached for a year, so raise the version whenever the model is rendered again. */
-export const venueFile = (name: string) => `/venue/${name}?v=3`;
+export const venueFile = (name: string) => `/venue/${name}?v=4`;
 
 export const VENUE = layout.venue;
 export const BAR = layout.bar;
