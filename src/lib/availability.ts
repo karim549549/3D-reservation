@@ -1,3 +1,4 @@
+import { cairoNow } from "./time";
 import type { Table } from "./venue";
 
 export type Mood = "morning" | "day" | "dusk" | "night";
@@ -24,14 +25,23 @@ export type DemoBooking = {
 
 export const slotById = (id: SlotId) => SLOTS.find((s) => s.id === id)!;
 
-/** Half-hourly arrivals; the last one leaves an hour before the sitting ends. */
-export function arrivalTimes(id: SlotId): string[] {
+const hoursOf = (time: string) => Number(time.slice(0, 2)) + Number(time.slice(3)) / 60;
+
+/** Half-hourly arrivals; the last one leaves an hour before the sitting ends. Today's need half an hour's notice. */
+export function arrivalTimes(id: SlotId, date: string): string[] {
   const { from, to } = slotById(id);
   const last = id === "dinner" ? 23.5 : to - 1;
+  const now = cairoNow();
+  if (date < now.date) return [];
   return Array.from({ length: (last - from) * 2 + 1 }, (_, i) => {
     const t = from + i / 2;
     return `${String(Math.floor(t)).padStart(2, "0")}:${t % 1 ? "30" : "00"}`;
-  });
+  }).filter((time) => date > now.date || hoursOf(time) >= now.hours + 0.5);
+}
+
+export function isPast(booking: DemoBooking) {
+  const now = cairoNow();
+  return booking.date < now.date || (booking.date === now.date && hoursOf(booking.time) < now.hours);
 }
 
 export function formatTime(time: string): string {
@@ -57,13 +67,26 @@ export function tableStatus(
   return table.capacity < party ? "small" : "free";
 }
 
+const listeners = new Set<() => void>();
+let stored: string | null = null;
+let parsed: DemoBooking[] = [];
+/** Used instead of storage when the browser blocks it; lasts until the page reloads. */
+let unsaved: DemoBooking[] | null = null;
+
+/** Returns the same array until the stored text changes, as useSyncExternalStore requires. */
 export function loadBookings(): DemoBooking[] {
+  if (unsaved) return unsaved;
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed : [];
+    const text = localStorage.getItem(STORAGE_KEY);
+    if (text !== stored) {
+      stored = text;
+      const value: unknown = JSON.parse(text ?? "[]");
+      parsed = Array.isArray(value) ? value : [];
+    }
   } catch {
-    return [];
+    parsed = [];
   }
+  return parsed;
 }
 
 /** Stores the table and time only, in this browser. Guest details never leave the form. */
@@ -71,8 +94,18 @@ export function saveBookings(bookings: DemoBooking[]) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
   } catch {
-    // Storage can be blocked; the booking then lasts until the page reloads.
+    unsaved = bookings;
   }
+  listeners.forEach((listener) => listener());
+}
+
+export function subscribeBookings(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
 }
 
 export function newReference(): string {

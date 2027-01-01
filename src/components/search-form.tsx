@@ -2,19 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { SLOTS } from "@/lib/availability";
-import { firstDate, lastDate } from "@/lib/search";
+import { SLOTS, type SlotId } from "@/lib/availability";
+import { firstDate, isOpen, lastDate } from "@/lib/search";
 import { MAX_PARTY } from "@/lib/venue";
 
 const never = () => () => {};
 
-/** Dates depend on the visitor's clock, so they are filled in after the page has loaded. */
-const useFirstDate = () => useSyncExternalStore(never, firstDate, () => "");
-
 export function SearchForm() {
   const router = useRouter();
-  const earliest = useFirstDate();
+  const [slot, setSlot] = useState<SlotId>("early-dinner");
   const [chosen, setChosen] = useState("");
+  // Dates depend on the clock, so they are filled in after the page has loaded.
+  const earliest = useSyncExternalStore(never, () => firstDate(), () => "");
+  const suggested = useSyncExternalStore(never, () => firstDate(slot), () => "");
+  const date = chosen || suggested;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,12 +28,14 @@ export function SearchForm() {
     <form className="search" action="/reserve" onSubmit={submit}>
       <label>
         Date
-        <input name="date" type="date" required value={chosen || earliest} min={earliest || undefined} max={earliest ? lastDate() : undefined} onChange={(e) => setChosen(e.target.value)} />
+        <input name="date" type="date" required value={date} min={earliest || undefined} max={earliest ? lastDate() : undefined} onChange={(e) => setChosen(e.target.value)} />
       </label>
       <label>
         Time
-        <select name="slot" defaultValue="early-dinner">
-          {SLOTS.map((s) => <option key={s.id} value={s.id}>{s.label}, {s.hours}</option>)}
+        <select name="slot" value={slot} onChange={(e) => setSlot(e.target.value as SlotId)}>
+          {SLOTS.map((s) => (
+            <option key={s.id} value={s.id} disabled={!!chosen && !isOpen(s.id, chosen)}>{s.label}, {s.hours}</option>
+          ))}
         </select>
       </label>
       <label>

@@ -18,16 +18,15 @@ export function FloorMap({ statuses, selectedId, onSelect }: {
       <text x={-BAR.y} y={-BAR.x + 0.2} textAnchor="middle" className="map-label">Bar</text>
       {TABLES.map((t) => {
         const status = statuses[t.id];
-        const free = status === "free";
         const [height, width] = t.size;
         return (
           <g
             key={t.id} role="button" className="map-table" data-status={status} data-selected={t.id === selectedId}
-            tabIndex={free ? 0 : -1} aria-disabled={!free} aria-pressed={t.id === selectedId}
-            aria-label={`Table ${t.id}, seats ${t.capacity}, ${status}`}
-            onClick={() => free && onSelect(t.id)}
+            tabIndex={0} aria-pressed={t.id === selectedId}
+            aria-label={`Table ${t.id}, seats ${t.capacity}, ${status === "small" ? "too small for your party" : status}`}
+            onClick={() => onSelect(t.id)}
             onKeyDown={(e) => {
-              if (free && (e.key === "Enter" || e.key === " ")) {
+              if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 onSelect(t.id);
               }
