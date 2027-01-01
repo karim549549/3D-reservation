@@ -36,10 +36,8 @@ export const venueFile = (name: string) => `/venue/${name}?v=4`;
 export const VENUE = layout.venue;
 export const BAR = layout.bar;
 
-/** What one rendered chair view covers, matching PANO in modeling/build.py. */
-export const PANORAMA = { yaw: 95, down: 52, up: 34 };
-/** The newer chair views go all the way around (`render-all.sh turn`). Same height, so the same pixel density. */
-export const PANORAMA_TURN = { yaw: 180, down: 52, up: 34 };
+/** What one rendered chair view covers: all the way around (`render-all.sh turn`), matching PANO in modeling/build.py. */
+export const PANORAMA = { yaw: 180, down: 52, up: 34 };
 /** Camera used for the overview backdrop, matching OVERVIEW_EYE in modeling/build.py. */
 export const OVERVIEW_EYE: [number, number, number] = [-24, 10.5, 6.5];
 

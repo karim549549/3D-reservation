@@ -2,15 +2,30 @@
 
 import { Component, type ReactNode } from "react";
 
-/** A chair view that fails to download leaves the fallback (or just the 3D model) visible instead of breaking the page. */
-export class FallbackBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
+/** Something in the 3D view that fails to download is reported to the guest instead of breaking the page. */
+type Props = {
+  children: ReactNode;
+  onError: () => void;
+  /** Tries again when this changes. */
+  resetKey?: string;
+};
+
+export class FallbackBoundary extends Component<Props, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  componentDidUpdate(previous: Props) {
+    if (this.state.failed && previous.resetKey !== this.props.resetKey) this.setState({ failed: false });
+  }
+
   render() {
-    return this.state.failed ? (this.props.fallback ?? null) : this.props.children;
+    return this.state.failed ? null : this.props.children;
   }
 }
